@@ -23,12 +23,13 @@ Open `NightDepth.xcodeproj` in Xcode. Under **Signing & Capabilities**, pick you
 ## Controls
 
 - **Green, White, Red:** night vision looks. Red also turns every control red, to help your eyes stay adjusted to the dark.
-- **Distance:** colors things by how far away they are, from red (near) to purple (far).
-- **Lines:** outlines, plus a line for every 25 cm of distance.
+- **Distance:** colors things by how far away they are, from warm (near) to deep blue (far).
+- **Lines:** glowing outlines, plus a line for every 25 cm of distance.
 - **Range:** how far the picture reaches. Lower it to make nearby things stand out.
 - **Camera:** mixes in the normal camera, which adds detail when there's a little light.
 - **Buzz:** vibrates faster as something ahead gets closer than about 1.2 m (4 ft).
-- **Round button:** saves the picture to Photos.
+- **Round button:** saves the whole picture to Photos.
+- **Tap** the picture to hide or show the controls. **Pinch** to zoom. **Double-tap**, or use the corner button, to switch between a full screen and the whole picture.
 
 ## Limits
 
@@ -39,6 +40,7 @@ Open `NightDepth.xcodeproj` in Xcode. Under **Signing & Capabilities**, pick you
 ## Code
 
 - `DepthCamera.swift` runs the LiDAR camera and measures distances.
+- `DemoRoom.swift` is a made-up room for the simulator, used for the cloud build's screenshots.
 - `Shaders.swift` cleans up the depth and draws each look on the GPU.
 - `NightRenderer.swift` sends frames to the GPU and makes saved pictures.
 - `NightModel.swift` holds the settings, buzz, and saving.

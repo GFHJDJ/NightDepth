@@ -91,9 +91,11 @@ struct ContentView: View {
                 .font(.system(.title3, design: .rounded).weight(.semibold))
                 .monospacedDigit()
                 .foregroundStyle(tint)
-                .shadow(color: .black.opacity(0.9), radius: 4)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 5)
+                .background(.black.opacity(0.62), in: Capsule())
                 .fixedSize()
-                .offset(y: 68)
+                .offset(y: 70)
         }
     }
 
@@ -137,7 +139,7 @@ struct ContentView: View {
     }
 
     private var controls: some View {
-        VStack(spacing: 16) {
+        VStack(spacing: 8) {
             HStack(spacing: 0) {
                 ForEach(VisionMode.allCases) { mode in
                     lookButton(mode)
@@ -147,9 +149,7 @@ struct ContentView: View {
             HStack(spacing: 12) {
                 Text("Range")
                     .foregroundStyle(tint.opacity(0.75))
-                Slider(value: $model.range, in: 1...8, step: 0.5)
-                    .accessibilityLabel("Range")
-                    .accessibilityValue(NightModel.format(model.range))
+                RangeSlider(value: $model.range, tint: tint)
                 Text(NightModel.format(model.range))
                     .monospacedDigit()
                     .foregroundStyle(tint)
@@ -298,12 +298,60 @@ private struct ReticleShape: Shape {
         var path = Path()
         for quarter in 0..<4 {
             let middle = Double(quarter) * 90 + 45
-            var arc = Path()
-            arc.addArc(center: CGPoint(x: rect.midX, y: rect.midY), radius: rect.width / 2,
-                       startAngle: .degrees(middle - 22), endAngle: .degrees(middle + 22), clockwise: false)
-            path.addPath(arc)
+            let radius = rect.width / 2
+            let start = Angle.degrees(middle - 22)
+            // Lift the pen first, or the arcs get joined by straight lines.
+            path.move(to: CGPoint(x: rect.midX + radius * cos(start.radians),
+                                  y: rect.midY + radius * sin(start.radians)))
+            path.addArc(center: CGPoint(x: rect.midX, y: rect.midY), radius: radius,
+                        startAngle: start, endAngle: .degrees(middle + 22), clockwise: false)
         }
         return path
+    }
+}
+
+/// A slider whose knob matches the look. The system knob is always white, which is too bright for Red.
+private struct RangeSlider: View {
+    @Binding var value: Float
+    let tint: Color
+    private let limits: ClosedRange<Float> = 1...8
+    private let step: Float = 0.5
+    private let knob: CGFloat = 26
+
+    var body: some View {
+        GeometryReader { area in
+            let travel = max(area.size.width - knob, 1)
+            let x = CGFloat((value - limits.lowerBound) / (limits.upperBound - limits.lowerBound)) * travel
+            ZStack(alignment: .leading) {
+                Capsule().fill(tint.opacity(0.18)).frame(height: 6)
+                Capsule().fill(tint.opacity(0.75)).frame(width: x + knob / 2, height: 6)
+                Circle().fill(tint).frame(width: knob, height: knob)
+                    .shadow(color: .black.opacity(0.4), radius: 3, y: 1)
+                    .offset(x: x)
+            }
+            .frame(maxHeight: .infinity)
+            .contentShape(Rectangle())
+            .gesture(
+                DragGesture(minimumDistance: 0).onChanged { drag in
+                    let part = Float(min(max((drag.location.x - knob / 2) / travel, 0), 1))
+                    let raw = limits.lowerBound + part * (limits.upperBound - limits.lowerBound)
+                    let stepped = (raw / step).rounded() * step
+                    if stepped != value { value = stepped }
+                }
+            )
+        }
+        .frame(height: 44)
+        .sensoryFeedback(.selection, trigger: value)
+        .accessibilityElement()
+        .accessibilityLabel("Range")
+        .accessibilityValue(NightModel.format(value))
+        .accessibilityAdjustableAction { direction in
+            switch direction {
+            case .increment: value = min(value + step, limits.upperBound)
+            case .decrement: value = max(value - step, limits.lowerBound)
+            @unknown default: break
+            }
+        }
     }
 }
 
