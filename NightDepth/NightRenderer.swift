@@ -33,6 +33,7 @@ final class NightRenderer: NSObject, MTKViewDelegate {
     var mode: VisionMode = .green
     var range: Float = 5
     var cameraMix: Float = 0
+    var tuning = Tuning()
     /// 1 fills the screen. Smaller shows more of the picture, larger magnifies it.
     private(set) var zoom: Float = 1
     private var shownZoom: Float = 1
@@ -62,6 +63,10 @@ final class NightRenderer: NSObject, MTKViewDelegate {
         var time: Float
         var mode: Int32
         var cameraMix: Float
+        var shadows: Float
+        var outlines: Float
+        var brightness: Float
+        var richness: Float
     }
 
     private let device: MTLDevice
@@ -197,6 +202,8 @@ final class NightRenderer: NSObject, MTKViewDelegate {
         pass.colorAttachments[0].storeAction = .store
         guard let encoder = commands.makeRenderCommandEncoder(descriptor: pass) else { return }
         encoder.setRenderPipelineState(cleanPipeline)
+        var smoothness = tuning.smoothness
+        encoder.setFragmentBytes(&smoothness, length: MemoryLayout<Float>.size, index: 0)
         encoder.setFragmentTexture(rawTexture, index: 0)
         encoder.setFragmentTexture(history[latest], index: 1)
         encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
@@ -209,6 +216,7 @@ final class NightRenderer: NSObject, MTKViewDelegate {
         surfacePass.colorAttachments[0].storeAction = .store
         guard let enlarge = commands.makeRenderCommandEncoder(descriptor: surfacePass) else { return }
         enlarge.setRenderPipelineState(surfacePipeline)
+        enlarge.setFragmentBytes(&smoothness, length: MemoryLayout<Float>.size, index: 0)
         enlarge.setFragmentTexture(history[latest], index: 0)
         enlarge.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
         enlarge.endEncoding()
@@ -235,7 +243,11 @@ final class NightRenderer: NSObject, MTKViewDelegate {
             range: range,
             time: Float((CACurrentMediaTime() - startTime).truncatingRemainder(dividingBy: 60)),
             mode: Int32(mode.rawValue),
-            cameraMix: cameraMix
+            cameraMix: cameraMix,
+            shadows: tuning.shadows,
+            outlines: tuning.outlines,
+            brightness: tuning.brightness,
+            richness: tuning.color
         )
         encoder.setRenderPipelineState(nightPipeline)
         encoder.setFragmentTexture(surface, index: 0)

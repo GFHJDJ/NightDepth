@@ -29,6 +29,7 @@ Open `NightDepth.xcodeproj` in Xcode. Under **Signing & Capabilities**, pick you
 - **Camera:** mixes in the normal camera, which adds detail when there's a little light.
 - **Buzz:** vibrates faster as something ahead gets closer than about 1.2 m (4 ft).
 - **Round button:** saves the whole picture to Photos.
+- **Adjust** (the sliders button, top left): five sliders for smoothness, shadows, outlines, brightness, and color. 50 is the standard look, and **Reset** puts them all back.
 - **Tap** the picture to hide or show the controls. **Pinch** to zoom. **Double-tap**, or use the corner button, to switch between a full screen and the whole picture.
 
 ## Limits
@@ -43,5 +44,6 @@ Open `NightDepth.xcodeproj` in Xcode. Under **Signing & Capabilities**, pick you
 - `DemoRoom.swift` is a made-up room for the simulator, used for the cloud build's screenshots.
 - `Shaders.swift` cleans up the depth and draws each look on the GPU.
 - `NightRenderer.swift` sends frames to the GPU and makes saved pictures.
+- `Tuning.swift` holds the Adjust sliders' values.
 - `NightModel.swift` holds the settings, buzz, and saving.
 - `ContentView.swift` is the screen.

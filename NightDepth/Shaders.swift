@@ -18,6 +18,10 @@ struct Uniforms {
     float time;
     int mode;
     float cameraMix;
+    float shadows;
+    float outlines;
+    float brightness;
+    float richness;
 };
 
 struct Varyings {
@@ -40,11 +44,17 @@ static bool is_valid(float d) {
     return bits > 0u && bits < 0x42C80000u;
 }
 
+// Reads a slider: a at the left end, b in the middle, c at the right end.
+static float dial(float x, float a, float b, float c) {
+    return x < 0.5 ? mix(a, b, x * 2.0) : mix(b, c, x * 2.0 - 1.0);
+}
+
 // ---- Pass 1 ----
 // Red holds depth in meters. Green counts frames since it was last measured.
 fragment float4 clean_fragment(Varyings in [[stage_in]],
                                texture2d<float> raw [[texture(0)]],
-                               texture2d<float> previous [[texture(1)]]) {
+                               texture2d<float> previous [[texture(1)]],
+                               constant float &smoothness [[buffer(0)]]) {
     int2 p = int2(in.position.xy);
     int2 last = int2(int(raw.get_width()) - 1, int(raw.get_height()) - 1);
     float d = raw.read(uint2(p)).r;
@@ -71,14 +81,16 @@ fragment float4 clean_fragment(Varyings in [[stage_in]],
         d = (d - low < high - d) ? low : high;
     }
 
+    float blur = dial(smoothness, 0.5, 10.0, 26.0);
+    float tolerance = dial(smoothness, 0.4, 1.0, 1.7);
     float sum = 0.0;
     float weights = 0.0;
     for (int y = -4; y <= 4; y++) {
         for (int x = -4; x <= 4; x++) {
             float s = raw.read(uint2(clamp(p + int2(x, y), int2(0, 0), last))).r;
             if (!is_valid(s)) { continue; }
-            float gap = (s - d) / (0.022 * d + 0.012);
-            float w = exp(-float(x * x + y * y) / 10.0 - gap * gap);
+            float gap = (s - d) / ((0.022 * d + 0.012) * tolerance);
+            float w = exp(-float(x * x + y * y) / blur - gap * gap);
             sum += s * w;
             weights += w;
         }
@@ -88,7 +100,7 @@ fragment float4 clean_fragment(Varyings in [[stage_in]],
     // Average more over time when the point is holding still.
     float change = abs(old.r - d) / d;
     if (old.r > 0.0 && change < 0.05) {
-        d = mix(old.r, d, mix(0.16, 0.6, smoothstep(0.004, 0.03, change)));
+        d = mix(old.r, d, mix(dial(smoothness, 0.9, 0.16, 0.07), dial(smoothness, 1.0, 0.6, 0.45), smoothstep(0.004, 0.03, change)));
     }
     return float4(d, 0.0, 0.0, 1.0);
 }
@@ -102,12 +114,14 @@ static float4 pack_depth(float d) {
 }
 
 fragment float4 surface_fragment(Varyings in [[stage_in]],
-                                 texture2d<float> clean [[texture(0)]]) {
+                                 texture2d<float> clean [[texture(0)]],
+                                 constant float &smoothness [[buffer(0)]]) {
     float2 size = float2(float(clean.get_width()), float(clean.get_height()));
     int2 last = int2(int(clean.get_width()) - 1, int(clean.get_height()) - 1);
     float2 c = in.uv * size - 0.5;
     float2 base = floor(c);
     float2 part = c - base;
+    float block = dial(smoothness, 1.2, 9.0, 9.0);
 
     float depths[36];
     float shares[36];
@@ -122,7 +136,7 @@ fragment float4 surface_fragment(Varyings in [[stage_in]],
         float s = clean.read(uint2(q)).r;
         float2 away = float2(float(x), float(y)) - part;
         // A round, smooth falloff that reaches zero at the edge of the 6 by 6 block.
-        float w = max(1.0 - dot(away, away) / 9.0, 0.0);
+        float w = max(1.0 - dot(away, away) / block, 0.0);
         w = w * w * w;
         total += w;
         depths[i] = s;
@@ -248,13 +262,13 @@ fragment float4 night_fragment(Varyings in [[stage_in]],
             float away = length(v);
             blocked += max(dot(n, v) / (away + 0.01) - 0.12, 0.0) * (1.0 - smoothstep(reach, reach * 2.2, away));
         }
-        open = clamp(1.0 - 2.1 * blocked / 14.0, 0.16, 1.0);
+        open = clamp(1.0 - dial(u.shadows, 0.0, 2.1, 6.5) * blocked / 14.0, dial(u.shadows, 0.3, 0.16, 0.04), 1.0);
 
         // A fine highlight on the near side of every outline.
-        float2 px = u.pixel * (u.mode == 4 ? 2.2 : 1.3);
+        float2 px = u.pixel * (u.mode == 4 ? 2.2 : 1.3) * dial(u.outlines, 1.0, 1.0, 2.6);
         float farthest = max(max(depth_at(surface, s + float2(px.x, 0.0)), depth_at(surface, s - float2(px.x, 0.0))),
                              max(depth_at(surface, s + float2(0.0, px.y)), depth_at(surface, s - float2(0.0, px.y))));
-        rim = smoothstep(0.04, 0.14, (farthest - d) / d);
+        rim = smoothstep(0.04, 0.14, (farthest - d) / d) * dial(u.outlines, 0.0, 1.0, u.mode == 4 ? 1.6 : 4.0);
 
         seen = 1.0 - smoothstep(u.range * 0.82, u.range, d);
 
@@ -271,6 +285,7 @@ fragment float4 night_fragment(Varyings in [[stage_in]],
     float shade = lit * open;
     float light = 1.0 - exp(-4.0 * luma.sample(bilinear, s).r);
     float grain = noise_at(floor(in.position.xy) * 0.7, u.time) - 0.5;
+    float bright = dial(u.brightness, 0.45, 1.0, 1.9);
     float3 color;
 
     if (u.mode == 3) {
@@ -279,16 +294,18 @@ fragment float4 night_fragment(Varyings in [[stage_in]],
         color += rim * float3(1.0, 0.95, 0.9) * 0.22 * (1.0 - 0.6 * t);
         color = mix(haze, color, seen);
         color = mix(color, color * 0.55 + float3(light * 0.55), u.cameraMix);
-        color += grain * 0.012;
+        color = color * bright + grain * 0.012;
     } else if (u.mode == 4) {
         float3 ink = mix(float3(0.42, 1.0, 0.94), float3(0.42, 0.40, 1.0), smoothstep(0.1, 1.0, t));
         color = float3(0.010, 0.016, 0.035);
         color += ink * (0.20 * shade + contour * 0.62 + rim * 1.25) * glow * seen;
         color += float3(0.2, 0.34, 0.45) * light * u.cameraMix;
+        color *= bright;
     } else {
         float v = shade * glow + rim * 0.26 * (1.0 - 0.5 * t);
         v = mix(0.045, v, seen);
         v = mix(v, v * 0.6 + light * 0.6, u.cameraMix);
+        v *= bright;
         v += grain * (0.018 + 0.030 * v);
         if (u.mode == 0) {
             color = ramp(v, float3(0.004, 0.022, 0.018), float3(0.020, 0.300, 0.135), float3(0.220, 0.800, 0.340), float3(0.880, 1.000, 0.800));
@@ -298,6 +315,12 @@ fragment float4 night_fragment(Varyings in [[stage_in]],
             // Pure red light, because green or blue would undo your night vision.
             color = float3(0.03 + 0.97 * clamp(v, 0.0, 1.0), 0.05 * v, 0.02 * v);
         }
+    }
+
+    // Red stays pure red at any setting, to protect your night vision.
+    if (u.mode != 2) {
+        float gray = dot(color, float3(0.30, 0.59, 0.11));
+        color = max(mix(float3(gray), color, dial(u.richness, 0.0, 1.0, 1.7)), float3(0.0));
     }
 
     float2 off = in.uv - 0.5;

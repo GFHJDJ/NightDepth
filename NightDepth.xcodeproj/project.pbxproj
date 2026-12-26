@@ -7,30 +7,32 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		235E3DCD7D446D60E6EDE60B /* DemoRoom.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2459CF651616C74776987FF2 /* DemoRoom.swift */; };
-		2B82B3AF011B302692D65953 /* NightModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 089964F3D0569A8025E8F9B8 /* NightModel.swift */; };
-		77B50F4409F4C5181887B2CC /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D963638C1D8491DC998C35CC /* ContentView.swift */; };
-		8C3A951674812B7BCD168D85 /* DepthCamera.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9BAA3E027321DC71E739287C /* DepthCamera.swift */; };
-		B7F9BC509067E7173078E3C2 /* Shaders.swift in Sources */ = {isa = PBXBuildFile; fileRef = E6947F243C0B36C574CD9B7A /* Shaders.swift */; };
-		C1E818A43F1143C5EEE9555F /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 876495F4E17830CCF14D9942 /* Assets.xcassets */; };
-		CA510ED1BD022DF0212727AB /* NightDepthApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 431E25B6A24188C63F871F8F /* NightDepthApp.swift */; };
-		D0F887E7AB501680336BACD0 /* NightRenderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2BA3963F2136046CB3433482 /* NightRenderer.swift */; };
+		039E59970E3F7DD4DFF19756 /* NightDepthApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = C26C2261BD6E7FCA218579A3 /* NightDepthApp.swift */; };
+		3B17A3B33D823B2B86124FB8 /* NightModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2EC949970872036CA60261C6 /* NightModel.swift */; };
+		4BA6639FD4B7FA7F1CA1E048 /* DepthCamera.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2EB1C4990D5238766CCC40D5 /* DepthCamera.swift */; };
+		5F3E22EAC93E32BCA8B9AFFA /* NightRenderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC86C37A2861BBCB35715D5B /* NightRenderer.swift */; };
+		7D882D18CBC06807AC9F20D1 /* Tuning.swift in Sources */ = {isa = PBXBuildFile; fileRef = DB2C19D325910D283DBD88CF /* Tuning.swift */; };
+		C3E3970638C914C2D8B28E50 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A77C96179B7C2AD2533EAC4A /* ContentView.swift */; };
+		CA130697186C28C10906CF0A /* Shaders.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF29CCCFDFFE2E92AE7F7288 /* Shaders.swift */; };
+		F20B583C14A73EF3ECB53A2C /* DemoRoom.swift in Sources */ = {isa = PBXBuildFile; fileRef = B97093B1CB8F473097FA234A /* DemoRoom.swift */; };
+		F871FCF64EAAF7929A09EAA5 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = D60A41DABEAFA7A8D73CF6BC /* Assets.xcassets */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
-		089964F3D0569A8025E8F9B8 /* NightModel.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = NightModel.swift; sourceTree = "<group>"; };
-		2459CF651616C74776987FF2 /* DemoRoom.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DemoRoom.swift; sourceTree = "<group>"; };
-		2BA3963F2136046CB3433482 /* NightRenderer.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = NightRenderer.swift; sourceTree = "<group>"; };
-		431E25B6A24188C63F871F8F /* NightDepthApp.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = NightDepthApp.swift; sourceTree = "<group>"; };
-		876495F4E17830CCF14D9942 /* Assets.xcassets */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
-		9BAA3E027321DC71E739287C /* DepthCamera.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DepthCamera.swift; sourceTree = "<group>"; };
-		D8FD99419CCA22E6F32536FF /* NightDepth.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = NightDepth.app; sourceTree = BUILT_PRODUCTS_DIR; };
-		D963638C1D8491DC998C35CC /* ContentView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
-		E6947F243C0B36C574CD9B7A /* Shaders.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Shaders.swift; sourceTree = "<group>"; };
+		2EB1C4990D5238766CCC40D5 /* DepthCamera.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DepthCamera.swift; sourceTree = "<group>"; };
+		2EC949970872036CA60261C6 /* NightModel.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = NightModel.swift; sourceTree = "<group>"; };
+		A77C96179B7C2AD2533EAC4A /* ContentView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
+		AC86C37A2861BBCB35715D5B /* NightRenderer.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = NightRenderer.swift; sourceTree = "<group>"; };
+		B97093B1CB8F473097FA234A /* DemoRoom.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DemoRoom.swift; sourceTree = "<group>"; };
+		C26C2261BD6E7FCA218579A3 /* NightDepthApp.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = NightDepthApp.swift; sourceTree = "<group>"; };
+		D60A41DABEAFA7A8D73CF6BC /* Assets.xcassets */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		DB2C19D325910D283DBD88CF /* Tuning.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Tuning.swift; sourceTree = "<group>"; };
+		F27EF6BAACA8C31A30C6BB39 /* NightDepth.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = NightDepth.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		FF29CCCFDFFE2E92AE7F7288 /* Shaders.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Shaders.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
-		A7012AA88D2FD22935E96379 /* Frameworks */ = {
+		D35C65CEFAE8630E29764E6D /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -40,34 +42,35 @@
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
-		415417AE65EA2256508DE9B4 /* NightDepth */ = {
+		4C6FAB46E97803A4834D90A4 /* NightDepth */ = {
 			isa = PBXGroup;
 			children = (
-				D963638C1D8491DC998C35CC /* ContentView.swift */,
-				2459CF651616C74776987FF2 /* DemoRoom.swift */,
-				9BAA3E027321DC71E739287C /* DepthCamera.swift */,
-				431E25B6A24188C63F871F8F /* NightDepthApp.swift */,
-				089964F3D0569A8025E8F9B8 /* NightModel.swift */,
-				2BA3963F2136046CB3433482 /* NightRenderer.swift */,
-				E6947F243C0B36C574CD9B7A /* Shaders.swift */,
-				876495F4E17830CCF14D9942 /* Assets.xcassets */,
+				A77C96179B7C2AD2533EAC4A /* ContentView.swift */,
+				B97093B1CB8F473097FA234A /* DemoRoom.swift */,
+				2EB1C4990D5238766CCC40D5 /* DepthCamera.swift */,
+				C26C2261BD6E7FCA218579A3 /* NightDepthApp.swift */,
+				2EC949970872036CA60261C6 /* NightModel.swift */,
+				AC86C37A2861BBCB35715D5B /* NightRenderer.swift */,
+				FF29CCCFDFFE2E92AE7F7288 /* Shaders.swift */,
+				DB2C19D325910D283DBD88CF /* Tuning.swift */,
+				D60A41DABEAFA7A8D73CF6BC /* Assets.xcassets */,
 			);
 			name = NightDepth;
 			path = NightDepth;
 			sourceTree = "<group>";
 		};
-		4437DDAA28C4BC3A3F09FF40 = {
+		6562692C2CBD14670EC6A71A = {
 			isa = PBXGroup;
 			children = (
-				7C94220D8116EF1111D0EF7F /* Products */,
-				415417AE65EA2256508DE9B4 /* NightDepth */,
+				CBC9594ECECFC3D805452E63 /* Products */,
+				4C6FAB46E97803A4834D90A4 /* NightDepth */,
 			);
 			sourceTree = "<group>";
 		};
-		7C94220D8116EF1111D0EF7F /* Products */ = {
+		CBC9594ECECFC3D805452E63 /* Products */ = {
 			isa = PBXGroup;
 			children = (
-				D8FD99419CCA22E6F32536FF /* NightDepth.app */,
+				F27EF6BAACA8C31A30C6BB39 /* NightDepth.app */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -75,13 +78,13 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
-		21581CA14896BF4EA337CB4C /* NightDepth */ = {
+		AA9ADF1A1512B6B179050583 /* NightDepth */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = B7E7CD368B4420B4DE5F0B4B /* Build configuration list for PBXNativeTarget "NightDepth" */;
+			buildConfigurationList = 6FA9148DE84DA217A4CC09D6 /* Build configuration list for PBXNativeTarget "NightDepth" */;
 			buildPhases = (
-				026BE18412A09BCB5F725ACB /* Sources */,
-				A7012AA88D2FD22935E96379 /* Frameworks */,
-				256618FD2F9B02314A8F9E75 /* Resources */,
+				988D5D4FD0B025F92CF27BFC /* Sources */,
+				D35C65CEFAE8630E29764E6D /* Frameworks */,
+				09A9179267E5F91BE73DF429 /* Resources */,
 			);
 			buildRules = (
 			);
@@ -89,19 +92,19 @@
 			);
 			name = NightDepth;
 			productName = NightDepth;
-			productReference = D8FD99419CCA22E6F32536FF /* NightDepth.app */;
+			productReference = F27EF6BAACA8C31A30C6BB39 /* NightDepth.app */;
 			productType = "com.apple.product-type.application";
 		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
-		1ABE94635B62294345D2F067 /* Project object */ = {
+		7B85548321E1D6D509773B03 /* Project object */ = {
 			isa = PBXProject;
 			attributes = {
 				LastSwiftUpdateCheck = 1600;
 				LastUpgradeCheck = 1600;
 			};
-			buildConfigurationList = 98C24015BA10EAB25FD3F632 /* Build configuration list for PBXProject "NightDepth" */;
+			buildConfigurationList = 16D73DD762C98804988314BE /* Build configuration list for PBXProject "NightDepth" */;
 			compatibilityVersion = "Xcode 3.2";
 			developmentRegion = en;
 			hasScannedForEncodings = 0;
@@ -109,55 +112,56 @@
 				en,
 				Base,
 			);
-			mainGroup = 4437DDAA28C4BC3A3F09FF40;
+			mainGroup = 6562692C2CBD14670EC6A71A;
 			minimizedProjectReferenceProxies = 0;
 			preferredProjectObjectVersion = 100;
-			productRefGroup = 7C94220D8116EF1111D0EF7F /* Products */;
+			productRefGroup = CBC9594ECECFC3D805452E63 /* Products */;
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
-				21581CA14896BF4EA337CB4C /* NightDepth */,
+				AA9ADF1A1512B6B179050583 /* NightDepth */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
-		256618FD2F9B02314A8F9E75 /* Resources */ = {
+		09A9179267E5F91BE73DF429 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				C1E818A43F1143C5EEE9555F /* Assets.xcassets in Resources */,
+				F871FCF64EAAF7929A09EAA5 /* Assets.xcassets in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
-		026BE18412A09BCB5F725ACB /* Sources */ = {
+		988D5D4FD0B025F92CF27BFC /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				77B50F4409F4C5181887B2CC /* ContentView.swift in Sources */,
-				235E3DCD7D446D60E6EDE60B /* DemoRoom.swift in Sources */,
-				8C3A951674812B7BCD168D85 /* DepthCamera.swift in Sources */,
-				CA510ED1BD022DF0212727AB /* NightDepthApp.swift in Sources */,
-				2B82B3AF011B302692D65953 /* NightModel.swift in Sources */,
-				D0F887E7AB501680336BACD0 /* NightRenderer.swift in Sources */,
-				B7F9BC509067E7173078E3C2 /* Shaders.swift in Sources */,
+				C3E3970638C914C2D8B28E50 /* ContentView.swift in Sources */,
+				F20B583C14A73EF3ECB53A2C /* DemoRoom.swift in Sources */,
+				4BA6639FD4B7FA7F1CA1E048 /* DepthCamera.swift in Sources */,
+				039E59970E3F7DD4DFF19756 /* NightDepthApp.swift in Sources */,
+				3B17A3B33D823B2B86124FB8 /* NightModel.swift in Sources */,
+				5F3E22EAC93E32BCA8B9AFFA /* NightRenderer.swift in Sources */,
+				CA130697186C28C10906CF0A /* Shaders.swift in Sources */,
+				7D882D18CBC06807AC9F20D1 /* Tuning.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin XCBuildConfiguration section */
-		21233C0D53A1098869E9721D /* Release */ = {
+		0421E80B93AC94969336ED83 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CLANG_ENABLE_OBJC_WEAK = NO;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = "Night Depth";
 				INFOPLIST_KEY_NSCameraUsageDescription = "Night Depth uses the LiDAR Scanner and camera to show what is in front of you in the dark. Nothing leaves your phone.";
@@ -168,7 +172,7 @@
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
-				MARKETING_VERSION = 1.1;
+				MARKETING_VERSION = 1.2;
 				PRODUCT_BUNDLE_IDENTIFIER = com.example.nightdepth;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
@@ -178,7 +182,34 @@
 			};
 			name = Release;
 		};
-		2AB39D19DBB4B177F39D7FD3 /* Debug */ = {
+		13CEDEBFAAF9835DAC1F5D3C /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 3;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "Night Depth";
+				INFOPLIST_KEY_NSCameraUsageDescription = "Night Depth uses the LiDAR Scanner and camera to show what is in front of you in the dark. Nothing leaves your phone.";
+				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "Night Depth saves the pictures you take to Photos.";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UIStatusBarHidden = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				MARKETING_VERSION = 1.2;
+				PRODUCT_BUNDLE_IDENTIFIER = com.example.nightdepth;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		AE33EEB39CBEFE341547D27F /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
@@ -239,34 +270,7 @@
 			};
 			name = Debug;
 		};
-		3C9CF6612306C41D03245075 /* Debug */ = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
-				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
-				CLANG_ENABLE_OBJC_WEAK = NO;
-				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 2;
-				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_KEY_CFBundleDisplayName = "Night Depth";
-				INFOPLIST_KEY_NSCameraUsageDescription = "Night Depth uses the LiDAR Scanner and camera to show what is in front of you in the dark. Nothing leaves your phone.";
-				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "Night Depth saves the pictures you take to Photos.";
-				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
-				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
-				INFOPLIST_KEY_UIStatusBarHidden = YES;
-				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
-				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
-				MARKETING_VERSION = 1.1;
-				PRODUCT_BUNDLE_IDENTIFIER = com.example.nightdepth;
-				PRODUCT_NAME = "$(TARGET_NAME)";
-				SDKROOT = iphoneos;
-				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = 1;
-			};
-			name = Debug;
-		};
-		C21358CF7865A85D70DF1AFB /* Release */ = {
+		BDD27EDA75FA6AC38D88833E /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
@@ -323,25 +327,25 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
-		98C24015BA10EAB25FD3F632 /* Build configuration list for PBXProject "NightDepth" */ = {
+		16D73DD762C98804988314BE /* Build configuration list for PBXProject "NightDepth" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
-				2AB39D19DBB4B177F39D7FD3 /* Debug */,
-				C21358CF7865A85D70DF1AFB /* Release */,
+				AE33EEB39CBEFE341547D27F /* Debug */,
+				BDD27EDA75FA6AC38D88833E /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
-		B7E7CD368B4420B4DE5F0B4B /* Build configuration list for PBXNativeTarget "NightDepth" */ = {
+		6FA9148DE84DA217A4CC09D6 /* Build configuration list for PBXNativeTarget "NightDepth" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
-				21233C0D53A1098869E9721D /* Release */,
-				3C9CF6612306C41D03245075 /* Debug */,
+				0421E80B93AC94969336ED83 /* Release */,
+				13CEDEBFAAF9835DAC1F5D3C /* Debug */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
 	};
-	rootObject = 1ABE94635B62294345D2F067 /* Project object */;
+	rootObject = 7B85548321E1D6D509773B03 /* Project object */;
 }

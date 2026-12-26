@@ -22,8 +22,14 @@ struct ContentView: View {
                 topBar
                 Spacer()
                 if showsControls {
-                    controls
-                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                    Group {
+                        if model.showsAdjustments {
+                            adjustments
+                        } else {
+                            controls
+                        }
+                    }
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
             }
             .padding(.horizontal, 12)
@@ -110,11 +116,23 @@ struct ContentView: View {
                     .padding(.horizontal, 16)
                     .padding(.vertical, 11)
                     .floating(in: Capsule(), tint: tint, plain: model.mode == .red)
-                    .padding(.trailing, showsControls ? 56 : 0)
+                    .padding(.horizontal, showsControls ? 54 : 0)
                     .transition(.move(edge: .top).combined(with: .opacity))
             }
             if showsControls && isRunning {
                 HStack {
+                    Button {
+                        withAnimation(.snappy) { model.showsAdjustments.toggle() }
+                    } label: {
+                        Image(systemName: "slider.horizontal.3")
+                            .font(.system(size: 17, weight: .semibold))
+                            .foregroundStyle(tint)
+                            .frame(width: 44, height: 44)
+                            .contentShape(Circle())
+                    }
+                    .buttonStyle(.plain)
+                    .floating(in: Circle(), tint: tint, plain: model.mode == .red)
+                    .accessibilityLabel(model.showsAdjustments ? "Close adjustments" : "Adjust the picture")
                     Spacer()
                     Button {
                         model.toggleWholePicture()
@@ -149,7 +167,8 @@ struct ContentView: View {
             HStack(spacing: 12) {
                 Text("Range")
                     .foregroundStyle(tint.opacity(0.75))
-                RangeSlider(value: $model.range, tint: tint)
+                TintedSlider(title: "Range", value: $model.range, limits: 1...8, step: 0.5,
+                             tint: tint, describe: NightModel.format)
                 Text(NightModel.format(model.range))
                     .monospacedDigit()
                     .foregroundStyle(tint)
@@ -168,6 +187,56 @@ struct ContentView: View {
         }
         .padding(.horizontal, 14)
         .padding(.top, 16)
+        .padding(.bottom, 14)
+        .floating(in: RoundedRectangle(cornerRadius: 34, style: .continuous), tint: tint, plain: model.mode == .red)
+        .disabled(!isRunning)
+    }
+
+    /// Sits low and leaves most of the picture visible, so changes show as you drag.
+    private var adjustments: some View {
+        VStack(spacing: 2) {
+            HStack {
+                Button("Reset") {
+                    withAnimation(.snappy) { model.tuning = Tuning() }
+                }
+                .disabled(model.tuning == Tuning())
+                .opacity(model.tuning == Tuning() ? 0.4 : 1)
+                Spacer()
+                Text("Adjust")
+                    .fontWeight(.bold)
+                    .accessibilityAddTraits(.isHeader)
+                Spacer()
+                Button("Done") {
+                    withAnimation(.snappy) { model.showsAdjustments = false }
+                }
+            }
+            .buttonStyle(AdjustButtonStyle())
+            .font(.system(.body, design: .rounded).weight(.medium))
+
+            ForEach(Tuning.dials) { dial in
+                // Red has only one color, so the Color slider can't change it.
+                let unused = dial.path == \Tuning.color && model.mode == .red
+                HStack(spacing: 10) {
+                    Text(dial.title)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                        .frame(width: 92, alignment: .leading)
+                    TintedSlider(title: dial.title, value: $model.tuning[dynamicMember: dial.path],
+                                 limits: 0...1, step: 0.01, tint: tint, standard: 0.5,
+                                 describe: { "\(Int(($0 * 100).rounded()))" })
+                    Text("\(Int((model.tuning[keyPath: dial.path] * 100).rounded()))")
+                        .monospacedDigit()
+                        .frame(width: 34, alignment: .trailing)
+                        .accessibilityHidden(true)
+                }
+                .disabled(unused)
+                .opacity(unused ? 0.35 : 1)
+            }
+            .font(.system(.subheadline, design: .rounded).weight(.medium))
+        }
+        .foregroundStyle(tint)
+        .padding(.horizontal, 18)
+        .padding(.top, 8)
         .padding(.bottom, 14)
         .floating(in: RoundedRectangle(cornerRadius: 34, style: .continuous), tint: tint, plain: model.mode == .red)
         .disabled(!isRunning)
@@ -311,20 +380,32 @@ private struct ReticleShape: Shape {
 }
 
 /// A slider whose knob matches the look. The system knob is always white, which is too bright for Red.
-private struct RangeSlider: View {
+private struct TintedSlider: View {
+    let title: String
     @Binding var value: Float
+    let limits: ClosedRange<Float>
+    let step: Float
     let tint: Color
-    private let limits: ClosedRange<Float> = 1...8
-    private let step: Float = 0.5
+    /// Marks the standard setting, and clicks when the knob passes it.
+    var standard: Float?
+    let describe: (Float) -> String
     private let knob: CGFloat = 26
+
+    private func position(_ value: Float) -> CGFloat {
+        CGFloat((value - limits.lowerBound) / (limits.upperBound - limits.lowerBound))
+    }
 
     var body: some View {
         GeometryReader { area in
             let travel = max(area.size.width - knob, 1)
-            let x = CGFloat((value - limits.lowerBound) / (limits.upperBound - limits.lowerBound)) * travel
+            let x = position(value) * travel
             ZStack(alignment: .leading) {
                 Capsule().fill(tint.opacity(0.18)).frame(height: 6)
                 Capsule().fill(tint.opacity(0.75)).frame(width: x + knob / 2, height: 6)
+                if let standard {
+                    Capsule().fill(tint.opacity(0.5)).frame(width: 2, height: 16)
+                        .offset(x: position(standard) * travel + knob / 2 - 1)
+                }
                 Circle().fill(tint).frame(width: knob, height: knob)
                     .shadow(color: .black.opacity(0.4), radius: 3, y: 1)
                     .offset(x: x)
@@ -335,23 +416,37 @@ private struct RangeSlider: View {
                 DragGesture(minimumDistance: 0).onChanged { drag in
                     let part = Float(min(max((drag.location.x - knob / 2) / travel, 0), 1))
                     let raw = limits.lowerBound + part * (limits.upperBound - limits.lowerBound)
-                    let stepped = (raw / step).rounded() * step
+                    var stepped = (raw / step).rounded() * step
+                    // Makes the standard setting easy to land on.
+                    if let standard, abs(position(raw) - position(standard)) < 0.03 { stepped = standard }
                     if stepped != value { value = stepped }
                 }
             )
         }
-        .frame(height: 44)
-        .sensoryFeedback(.selection, trigger: value)
+        .frame(minHeight: 40, maxHeight: 44)
+        .sensoryFeedback(.selection, trigger: value) { _, new in
+            standard == nil || new == standard
+        }
         .accessibilityElement()
-        .accessibilityLabel("Range")
-        .accessibilityValue(NightModel.format(value))
+        .accessibilityLabel(title)
+        .accessibilityValue(describe(value))
         .accessibilityAdjustableAction { direction in
+            let jump = max(step, (limits.upperBound - limits.lowerBound) / 14)
             switch direction {
-            case .increment: value = min(value + step, limits.upperBound)
-            case .decrement: value = max(value - step, limits.lowerBound)
+            case .increment: value = min(value + jump, limits.upperBound)
+            case .decrement: value = max(value - jump, limits.lowerBound)
             @unknown default: break
             }
         }
+    }
+}
+
+private struct AdjustButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .frame(minWidth: 56, minHeight: 44)
+            .contentShape(Rectangle())
+            .opacity(configuration.isPressed ? 0.5 : 1)
     }
 }
 

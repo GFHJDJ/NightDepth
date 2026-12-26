@@ -14,7 +14,7 @@
             buildForAnalyzing = "YES">
             <BuildableReference
                BuildableIdentifier = "primary"
-               BlueprintIdentifier = "21581CA14896BF4EA337CB4C"
+               BlueprintIdentifier = "AA9ADF1A1512B6B179050583"
                BuildableName = "NightDepth.app"
                BlueprintName = "NightDepth"
                ReferencedContainer = "container:NightDepth.xcodeproj">
@@ -30,7 +30,7 @@
       <MacroExpansion>
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "21581CA14896BF4EA337CB4C"
+            BlueprintIdentifier = "AA9ADF1A1512B6B179050583"
             BuildableName = "NightDepth.app"
             BlueprintName = "NightDepth"
             ReferencedContainer = "container:NightDepth.xcodeproj">
@@ -53,7 +53,7 @@
          runnableDebuggingMode = "0">
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "21581CA14896BF4EA337CB4C"
+            BlueprintIdentifier = "AA9ADF1A1512B6B179050583"
             BuildableName = "NightDepth.app"
             BlueprintName = "NightDepth"
             ReferencedContainer = "container:NightDepth.xcodeproj">
@@ -70,7 +70,7 @@
          runnableDebuggingMode = "0">
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "21581CA14896BF4EA337CB4C"
+            BlueprintIdentifier = "AA9ADF1A1512B6B179050583"
             BuildableName = "NightDepth.app"
             BlueprintName = "NightDepth"
             ReferencedContainer = "container:NightDepth.xcodeproj">

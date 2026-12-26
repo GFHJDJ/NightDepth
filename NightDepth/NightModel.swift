@@ -30,6 +30,13 @@ final class NightModel: ObservableObject {
     @Published var buzzes: Bool {
         didSet { defaults.set(buzzes, forKey: "buzz") }
     }
+    @Published var tuning: Tuning {
+        didSet {
+            renderer?.tuning = tuning
+            tuning.save(to: defaults)
+        }
+    }
+    @Published var showsAdjustments = false
 
     private(set) var renderer: NightRenderer?
     private let camera = DepthCamera()
@@ -46,6 +53,7 @@ final class NightModel: ObservableObject {
         range = savedRange >= 1 ? savedRange : 5
         usesCamera = defaults.bool(forKey: "camera")
         buzzes = defaults.bool(forKey: "buzz")
+        tuning = Tuning.load(from: defaults)
 
         var problem: String?
         renderer = NightRenderer { problem = $0 }
@@ -53,6 +61,7 @@ final class NightModel: ObservableObject {
         renderer?.mode = mode
         renderer?.range = range
         renderer?.cameraMix = usesCamera ? 1 : 0
+        renderer?.tuning = tuning
 
         camera.onStatus = { [weak self] in self?.status = $0 }
         camera.onFrame = { [weak self] in self?.receive($0) }
@@ -79,6 +88,8 @@ final class NightModel: ObservableObject {
     private func startDemo() {
         guard demo == nil, let frame = DemoRoom.makeFrame() else { return }
         status = .running
+        // Lets the cloud build open the panel for a screenshot.
+        showsAdjustments = defaults.bool(forKey: "showAdjustments")
         demo = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.receive(frame) }
         }
