@@ -61,7 +61,51 @@ final class NightModel: ObservableObject {
     func start() {
         guard renderer != nil else { return }
         UIApplication.shared.isIdleTimerDisabled = true
+        #if targetEnvironment(simulator)
+        startDemo()
+        #else
         camera.start()
+        #endif
+        if !defaults.bool(forKey: "hinted") {
+            defaults.set(true, forKey: "hinted")
+            show("Tap to hide the controls. Pinch to zoom.")
+        }
+    }
+
+    #if targetEnvironment(simulator)
+    private var demo: Timer?
+
+    /// The simulator has no LiDAR Scanner, so it shows a made-up room.
+    private func startDemo() {
+        guard demo == nil, let frame = DemoRoom.makeFrame() else { return }
+        status = .running
+        demo = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.receive(frame) }
+        }
+    }
+    #endif
+
+    // MARK: Zoom
+
+    @Published private(set) var showsWholePicture = false
+    private var pinchStart: Float?
+
+    func toggleWholePicture() {
+        guard let renderer else { return }
+        showsWholePicture.toggle()
+        renderer.setZoom(showsWholePicture ? renderer.wholePictureZoom : 1)
+    }
+
+    func pinch(_ magnification: CGFloat) {
+        guard let renderer else { return }
+        let start = pinchStart ?? renderer.zoom
+        pinchStart = start
+        renderer.setZoom(start * Float(magnification))
+        showsWholePicture = renderer.zoom < 0.99
+    }
+
+    func endPinch() {
+        pinchStart = nil
     }
 
     func stop() {
@@ -106,9 +150,11 @@ final class NightModel: ObservableObject {
 
     nonisolated private func show(_ text: String) {
         Task { @MainActor [weak self] in
-            self?.notice = text
+            withAnimation(.snappy) { self?.notice = text }
             try? await Task.sleep(nanoseconds: 2_500_000_000)
-            if self?.notice == text { self?.notice = nil }
+            if self?.notice == text {
+                withAnimation(.snappy) { self?.notice = nil }
+            }
         }
     }
 

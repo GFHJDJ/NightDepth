@@ -18,19 +18,46 @@ enum VisionMode: Int, CaseIterable, Identifiable {
     }
 }
 
+/// Draws at twice the point size. That's sharper than the scan itself and keeps the phone cooler than 3x.
+final class PictureView: MTKView {
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        drawableSize = CGSize(width: bounds.width * 2, height: bounds.height * 2)
+    }
+}
+
 /// Draws depth frames into a Metal view.
 @MainActor
 final class NightRenderer: NSObject, MTKViewDelegate {
-    let view: MTKView
+    let view: PictureView
     var mode: VisionMode = .green
     var range: Float = 5
     var cameraMix: Float = 0
+    /// 1 fills the screen. Smaller shows more of the picture, larger magnifies it.
+    private(set) var zoom: Float = 1
+    private var shownZoom: Float = 1
+
+    /// The zoom at which the whole picture fits on screen.
+    var wholePictureZoom: Float {
+        min(aspect / 0.75, 0.75 / aspect)
+    }
+
+    private var aspect: Float {
+        let size = view.drawableSize
+        return size.width > 0 && size.height > 0 ? Float(size.width / size.height) : 0.75
+    }
+
+    func setZoom(_ value: Float) {
+        zoom = min(max(value, wholePictureZoom), 5)
+    }
 
     /// Must match `Uniforms` in Shaders.swift.
     private struct Uniforms {
         var focal: SIMD2<Float>
         var center: SIMD2<Float>
         var texel: SIMD2<Float>
+        var extent: SIMD2<Float>
+        var pixel: SIMD2<Float>
         var range: Float
         var time: Float
         var mode: Int32
@@ -40,11 +67,13 @@ final class NightRenderer: NSObject, MTKViewDelegate {
     private let device: MTLDevice
     private let queue: MTLCommandQueue
     private let cleanPipeline: MTLRenderPipelineState
+    private let surfacePipeline: MTLRenderPipelineState
     private let nightPipeline: MTLRenderPipelineState
     private let textureCache: CVMetalTextureCache
     private let blackTexture: MTLTexture
     private var history: [MTLTexture] = []
     private var latest = 0
+    private var surface: MTLTexture?
     private var frame: DepthFrame?
     private var frameIsNew = false
     private var hasPicture = false
@@ -65,7 +94,8 @@ final class NightRenderer: NSObject, MTKViewDelegate {
                 descriptor.colorAttachments[0].pixelFormat = format
                 return try device.makeRenderPipelineState(descriptor: descriptor)
             }
-            cleanPipeline = try pipeline("clean_fragment", .rg16Float)
+            cleanPipeline = try pipeline("clean_fragment", .rg32Float)
+            surfacePipeline = try pipeline("surface_fragment", .rg16Float)
             nightPipeline = try pipeline("night_fragment", .bgra8Unorm)
         } catch {
             onError("The graphics code didn't load. \(error.localizedDescription)")
@@ -87,7 +117,7 @@ final class NightRenderer: NSObject, MTKViewDelegate {
         self.queue = queue
         textureCache = cache
         blackTexture = black
-        view = MTKView(frame: .zero, device: device)
+        view = PictureView(frame: .zero, device: device)
         super.init()
 
         view.delegate = self
@@ -95,6 +125,7 @@ final class NightRenderer: NSObject, MTKViewDelegate {
         view.clearColor = MTLClearColorMake(0, 0, 0, 1)
         // Draw once per LiDAR frame instead of on a timer.
         view.isPaused = true
+        view.autoResizeDrawable = false
         view.enableSetNeedsDisplay = false
     }
 
@@ -115,7 +146,11 @@ final class NightRenderer: NSObject, MTKViewDelegate {
             cleanDepth(commands)
         }
         if hasPicture, let pass = view.currentRenderPassDescriptor, let drawable = view.currentDrawable {
-            paint(commands, into: pass)
+            // Glide toward the chosen zoom.
+            shownZoom += (zoom - shownZoom) * 0.35
+            let size = view.drawableSize
+            let fill = SIMD2<Float>(min(aspect / 0.75, 1), min(0.75 / aspect, 1))
+            paint(commands, into: pass, size: SIMD2(Float(size.width), Float(size.height)), extent: fill / shownZoom)
             commands.present(drawable)
         }
         commands.commit()
@@ -135,7 +170,7 @@ final class NightRenderer: NSObject, MTKViewDelegate {
         pass.colorAttachments[0].texture = target
         pass.colorAttachments[0].loadAction = .clear
         pass.colorAttachments[0].storeAction = .store
-        paint(commands, into: pass)
+        paint(commands, into: pass, size: SIMD2(Float(width), Float(height)), extent: SIMD2(1, 1))
         commands.commit()
         commands.waitUntilCompleted()
 
@@ -153,7 +188,7 @@ final class NightRenderer: NSObject, MTKViewDelegate {
         guard let frame, let raw = texture(from: frame.depth, format: .r16Float, plane: 0),
               let rawTexture = CVMetalTextureGetTexture(raw) else { return }
         prepareHistory(width: rawTexture.width, height: rawTexture.height)
-        guard history.count == 2 else { return }
+        guard history.count == 2, let surface else { return }
 
         let next = 1 - latest
         let pass = MTLRenderPassDescriptor()
@@ -167,6 +202,16 @@ final class NightRenderer: NSObject, MTKViewDelegate {
         encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
         encoder.endEncoding()
         latest = next
+
+        let surfacePass = MTLRenderPassDescriptor()
+        surfacePass.colorAttachments[0].texture = surface
+        surfacePass.colorAttachments[0].loadAction = .dontCare
+        surfacePass.colorAttachments[0].storeAction = .store
+        guard let enlarge = commands.makeRenderCommandEncoder(descriptor: surfacePass) else { return }
+        enlarge.setRenderPipelineState(surfacePipeline)
+        enlarge.setFragmentTexture(history[latest], index: 0)
+        enlarge.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
+        enlarge.endEncoding()
         hasPicture = true
 
         let luma = frame.video.flatMap { texture(from: $0, format: .r8Unorm, plane: 0) }
@@ -177,20 +222,23 @@ final class NightRenderer: NSObject, MTKViewDelegate {
         }
     }
 
-    private func paint(_ commands: MTLCommandBuffer, into pass: MTLRenderPassDescriptor) {
-        guard let frame, let encoder = commands.makeRenderCommandEncoder(descriptor: pass) else { return }
-        let depth = history[latest]
+    private func paint(_ commands: MTLCommandBuffer, into pass: MTLRenderPassDescriptor,
+                       size: SIMD2<Float>, extent: SIMD2<Float>) {
+        guard let frame, let surface, let depth = history.first, let encoder = commands.makeRenderCommandEncoder(descriptor: pass) else { return }
         var uniforms = Uniforms(
             focal: frame.focal,
             center: frame.center,
             texel: SIMD2(1 / Float(depth.width), 1 / Float(depth.height)),
+            extent: extent,
+            // The sensor lies sideways, so its x runs down the screen.
+            pixel: SIMD2(extent.y / size.y, extent.x / size.x),
             range: range,
             time: Float((CACurrentMediaTime() - startTime).truncatingRemainder(dividingBy: 60)),
             mode: Int32(mode.rawValue),
             cameraMix: cameraMix
         )
         encoder.setRenderPipelineState(nightPipeline)
-        encoder.setFragmentTexture(depth, index: 0)
+        encoder.setFragmentTexture(surface, index: 0)
         encoder.setFragmentTexture(lumaTexture.flatMap { CVMetalTextureGetTexture($0) } ?? blackTexture, index: 1)
         encoder.setFragmentBytes(&uniforms, length: MemoryLayout<Uniforms>.stride, index: 0)
         encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
@@ -200,18 +248,26 @@ final class NightRenderer: NSObject, MTKViewDelegate {
     private func prepareHistory(width: Int, height: Int) {
         if let current = history.first, current.width == width, current.height == height { return }
         let descriptor = MTLTextureDescriptor.texture2DDescriptor(
-            pixelFormat: .rg16Float, width: width, height: height, mipmapped: false)
+            pixelFormat: .rg32Float, width: width, height: height, mipmapped: false)
         descriptor.usage = [.renderTarget, .shaderRead]
         descriptor.storageMode = .shared
         history = (0..<2).compactMap { _ in device.makeTexture(descriptor: descriptor) }
         latest = 0
         hasPicture = false
         // New textures hold leftover memory, so start from "nothing measured yet".
-        let zeros = [UInt8](repeating: 0, count: width * height * 4)
+        let zeros = [UInt8](repeating: 0, count: width * height * 8)
         for texture in history {
             texture.replace(region: MTLRegionMake2D(0, 0, width, height), mipmapLevel: 0,
-                            withBytes: zeros, bytesPerRow: width * 4)
+                            withBytes: zeros, bytesPerRow: width * 8)
         }
+
+        // Four times the scan's size in each direction, up to about 1280 by 960.
+        let scale = max(1, min(4, 1280 / max(width, 1)))
+        let surfaceDescriptor = MTLTextureDescriptor.texture2DDescriptor(
+            pixelFormat: .rg16Float, width: width * scale, height: height * scale, mipmapped: false)
+        surfaceDescriptor.usage = [.renderTarget, .shaderRead]
+        surfaceDescriptor.storageMode = .private
+        surface = device.makeTexture(descriptor: surfaceDescriptor)
     }
 
     private func texture(from buffer: CVPixelBuffer, format: MTLPixelFormat, plane: Int) -> CVMetalTexture? {

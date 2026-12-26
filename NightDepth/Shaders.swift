@@ -1,5 +1,9 @@
 /// The picture is drawn by these GPU programs. They compile when the app starts,
 /// so the project builds without Apple's separate Metal toolchain download.
+///
+/// 1. clean:   removes noise from the raw scan and steadies it over time.
+/// 2. surface: enlarges the scan with smooth, sharp outlines.
+/// 3. night:   lights the surface and colors it for the chosen look.
 let shaderSource = """
 #include <metal_stdlib>
 using namespace metal;
@@ -8,6 +12,8 @@ struct Uniforms {
     float2 focal;
     float2 center;
     float2 texel;
+    float2 extent;
+    float2 pixel;
     float range;
     float time;
     int mode;
@@ -34,7 +40,7 @@ static bool is_valid(float d) {
     return bits > 0u && bits < 0x42C80000u;
 }
 
-// Pass 1: remove noise without blurring edges, then steady it over time.
+// ---- Pass 1 ----
 // Red holds depth in meters. Green counts frames since it was last measured.
 fragment float4 clean_fragment(Varyings in [[stage_in]],
                                texture2d<float> raw [[texture(0)]],
@@ -49,127 +55,253 @@ fragment float4 clean_fragment(Varyings in [[stage_in]],
         return (old.r > 0.0 && age < 6.0) ? float4(old.r, age, 0.0, 1.0) : float4(0.0, 0.0, 0.0, 1.0);
     }
 
-    float sum = 0.0;
-    float weights = 0.0;
-    for (int y = -3; y <= 3; y++) {
-        for (int x = -3; x <= 3; x++) {
+    // The scanner smears outlines into a ramp between near and far.
+    // Snap points on a ramp to whichever side they are closer to.
+    float low = d;
+    float high = d;
+    for (int y = -2; y <= 2; y++) {
+        for (int x = -2; x <= 2; x++) {
             float s = raw.read(uint2(clamp(p + int2(x, y), int2(0, 0), last))).r;
             if (!is_valid(s)) { continue; }
-            float gap = (s - d) / (0.025 * d + 0.01);
-            float w = exp(-float(x * x + y * y) / 7.0 - gap * gap);
+            low = min(low, s);
+            high = max(high, s);
+        }
+    }
+    if (high - low > 0.16 * low) {
+        d = (d - low < high - d) ? low : high;
+    }
+
+    float sum = 0.0;
+    float weights = 0.0;
+    for (int y = -4; y <= 4; y++) {
+        for (int x = -4; x <= 4; x++) {
+            float s = raw.read(uint2(clamp(p + int2(x, y), int2(0, 0), last))).r;
+            if (!is_valid(s)) { continue; }
+            float gap = (s - d) / (0.022 * d + 0.012);
+            float w = exp(-float(x * x + y * y) / 10.0 - gap * gap);
             sum += s * w;
             weights += w;
         }
     }
-    d = sum / max(weights, 0.0001);
+    d = weights > 0.001 ? sum / weights : d;
 
-    if (old.r > 0.0 && abs(old.r - d) < 0.04 * d) {
-        d = mix(old.r, d, 0.4);
+    // Average more over time when the point is holding still.
+    float change = abs(old.r - d) / d;
+    if (old.r > 0.0 && change < 0.05) {
+        d = mix(old.r, d, mix(0.16, 0.6, smoothstep(0.004, 0.03, change)));
     }
     return float4(d, 0.0, 0.0, 1.0);
+}
+
+// ---- Pass 2 ----
+// Splits depth into a coarse part and a remainder. Two 16-bit channels then keep
+// sub-millimeter detail, and still add up correctly after the GPU blends them.
+static float4 pack_depth(float d) {
+    float coarse = floor(d * 32.0) / 32.0;
+    return float4(coarse, d - coarse, 0.0, 1.0);
+}
+
+fragment float4 surface_fragment(Varyings in [[stage_in]],
+                                 texture2d<float> clean [[texture(0)]]) {
+    float2 size = float2(float(clean.get_width()), float(clean.get_height()));
+    int2 last = int2(int(clean.get_width()) - 1, int(clean.get_height()) - 1);
+    float2 c = in.uv * size - 0.5;
+    float2 base = floor(c);
+    float2 part = c - base;
+
+    float depths[36];
+    float shares[36];
+    float total = 0.0;
+    float low = 1000.0;
+    float high = 0.0;
+    float measured = 0.0;
+    for (int i = 0; i < 36; i++) {
+        int x = i % 6 - 2;
+        int y = i / 6 - 2;
+        int2 q = clamp(int2(int(base.x) + x, int(base.y) + y), int2(0, 0), last);
+        float s = clean.read(uint2(q)).r;
+        float2 away = float2(float(x), float(y)) - part;
+        // A round, smooth falloff that reaches zero at the edge of the 6 by 6 block.
+        float w = max(1.0 - dot(away, away) / 9.0, 0.0);
+        w = w * w * w;
+        total += w;
+        depths[i] = s;
+        shares[i] = w;
+        if (s > 0.0) {
+            measured += w;
+            low = min(low, s);
+            high = max(high, s);
+        }
+    }
+    if (measured < 0.5 * total) { return float4(0.0, 0.0, 0.0, 1.0); }
+
+    // Where near and far meet, the side that covers more of this spot wins.
+    // Near gets a head start so that thin objects survive.
+    // The dividing line follows a smooth curve instead of the scan's square grid.
+    bool split = high - low > 0.17 * low;
+    float middle = (low + high) * 0.5;
+    float nearSum = 0.0;
+    float nearShare = 0.0;
+    float farSum = 0.0;
+    float farShare = 0.0;
+    for (int i = 0; i < 36; i++) {
+        if (depths[i] <= 0.0) { continue; }
+        if (!split || depths[i] < middle) {
+            nearSum += depths[i] * shares[i];
+            nearShare += shares[i];
+        } else {
+            farSum += depths[i] * shares[i];
+            farShare += shares[i];
+        }
+    }
+    float d = nearShare * 1.2 >= farShare ? nearSum / nearShare : farSum / farShare;
+    return pack_depth(d);
+}
+
+// ---- Pass 3 ----
+constexpr sampler bilinear(coord::normalized, address::clamp_to_edge, filter::linear);
+
+static float depth_at(texture2d<float> surface, float2 s) {
+    float4 t = surface.sample(bilinear, s);
+    return t.r + t.g;
 }
 
 static float3 point_at(float2 s, float d, constant Uniforms &u) {
     return float3((s - u.center) / u.focal * d, d);
 }
 
-static float grain(float2 p, float t) {
+static float noise_at(float2 p, float t) {
     return fract(sin(dot(p, float2(12.9898, 78.233)) + t * 43.17) * 43758.5453);
 }
 
-static float3 distance_color(float t) {
-    float3 a = float3(1.00, 0.27, 0.20);
-    float3 b = float3(1.00, 0.78, 0.22);
-    float3 c = float3(0.25, 0.85, 0.50);
-    float3 d = float3(0.18, 0.55, 0.98);
-    float3 e = float3(0.32, 0.20, 0.72);
-    float x = clamp(t, 0.0, 1.0) * 4.0;
+static float3 ramp(float v, float3 a, float3 b, float3 c, float3 d) {
+    float x = clamp(v, 0.0, 1.0) * 3.0;
     if (x < 1.0) { return mix(a, b, x); }
     if (x < 2.0) { return mix(b, c, x - 1.0); }
-    if (x < 3.0) { return mix(c, d, x - 2.0); }
-    return mix(d, e, x - 3.0);
+    return mix(c, d, x - 2.0);
 }
 
-static float3 phosphor(float v, float3 tint) {
-    // Tinted shadows and midtones that bleach toward white, like an image tube.
-    float3 color = tint * v;
-    return mix(color, float3(1.0, 1.0, 1.0), 0.55 * smoothstep(0.65, 1.25, v));
+// Near is warm and bright, far is cool and deep.
+static float3 distance_color(float t) {
+    return t < 0.5
+        ? ramp(t * 2.0, float3(1.00, 0.93, 0.70), float3(1.00, 0.70, 0.36), float3(0.98, 0.42, 0.36), float3(0.83, 0.24, 0.50))
+        : ramp(t * 2.0 - 1.0, float3(0.83, 0.24, 0.50), float3(0.55, 0.22, 0.66), float3(0.29, 0.25, 0.68), float3(0.13, 0.20, 0.48));
 }
 
-// Pass 2: light the depth as if a lamp sat on the phone.
 fragment float4 night_fragment(Varyings in [[stage_in]],
-                               texture2d<float> depth [[texture(0)]],
+                               texture2d<float> surface [[texture(0)]],
                                texture2d<float> luma [[texture(1)]],
                                constant Uniforms &u [[buffer(0)]]) {
-    constexpr sampler bilinear(coord::normalized, address::clamp_to_edge, filter::linear);
+    // Zoom. An extent under 1 crops the picture, and over 1 leaves a border.
+    float2 view = 0.5 + (in.uv - 0.5) * u.extent;
+    float2 outside = max(abs(view - 0.5) - 0.5, float2(0.0, 0.0));
+    if (outside.x + outside.y > 0.0) { return float4(0.0, 0.0, 0.0, 1.0); }
 
     // The sensor is mounted sideways, so turn the upright picture to match it.
-    // Staying two texels inside the border leaves room to measure slopes there.
-    float2 margin = u.texel * 2.0;
-    float2 s = margin + float2(in.uv.y, 1.0 - in.uv.x) * (1.0 - 2.0 * margin);
-    float2 ex = float2(u.texel.x * 1.5, 0.0);
-    float2 ey = float2(0.0, u.texel.y * 1.5);
+    // Staying four texels inside the border leaves room to measure slopes there.
+    float2 margin = u.texel * 4.0;
+    float2 s = margin + float2(view.y, 1.0 - view.x) * (1.0 - 2.0 * margin);
+    float d = depth_at(surface, s);
 
-    float d = depth.sample(bilinear, s).r;
-    float l = depth.sample(bilinear, s - ex).r;
-    float r = depth.sample(bilinear, s + ex).r;
-    float t = depth.sample(bilinear, s - ey).r;
-    float b = depth.sample(bilinear, s + ey).r;
-
-    float relief = 0.0;
-    float edge = 0.0;
+    float lit = 0.0;
+    float rim = 0.0;
     float seen = 0.0;
     float contour = 0.0;
+    float open = 1.0;
     if (d > 0.05) {
-        // Use the flatter side of each axis so outlines stay crisp.
+        float2 ex = float2(u.texel.x * 1.6, 0.0);
+        float2 ey = float2(0.0, u.texel.y * 1.6);
+        float l = depth_at(surface, s - ex);
+        float r = depth_at(surface, s + ex);
+        float t = depth_at(surface, s - ey);
+        float b = depth_at(surface, s + ey);
+
+        // Blend both sides of each axis, but ignore a side that falls off an edge.
         float3 p = point_at(s, d, u);
-        float3 dx = abs(r - d) < abs(d - l) ? point_at(s + ex, r, u) - p : p - point_at(s - ex, l, u);
-        float3 dy = abs(b - d) < abs(d - t) ? point_at(s + ey, b, u) - p : p - point_at(s - ey, t, u);
+        float limit = 0.045 * d;
+        float wl = abs(l - d) < limit ? 1.0 : 0.001;
+        float wr = abs(r - d) < limit ? 1.0 : 0.001;
+        float wt = abs(t - d) < limit ? 1.0 : 0.001;
+        float wb = abs(b - d) < limit ? 1.0 : 0.001;
+        float3 dx = ((point_at(s + ex, r, u) - p) * wr + (p - point_at(s - ex, l, u)) * wl) / (wl + wr);
+        float3 dy = ((point_at(s + ey, b, u) - p) * wb + (p - point_at(s - ey, t, u)) * wt) / (wt + wb);
         float3 n = normalize(cross(dx, dy) + float3(0.0, 0.0, 0.0000001));
-        relief = pow(abs(dot(n, normalize(p))), 1.6);
+        if (dot(n, p) > 0.0) { n = -n; }
 
-        float bend = max(abs(l + r - 2.0 * d), abs(t + b - 2.0 * d)) / d;
-        edge = smoothstep(0.025, 0.11, bend);
-        seen = 1.0 - smoothstep(u.range * 0.9, u.range, d);
+        // One lamp at the phone, and a softer one above and to the left of it.
+        float3 toPhone = -normalize(p);
+        float3 toLamp = normalize(float3(-1.1, 0.8, -0.1) - p);
+        lit = 0.50 * pow(max(dot(n, toPhone), 0.0), 1.4) + 0.62 * pow(max(dot(n, toLamp), 0.0), 1.2) + 0.11;
 
-        // The scanner smears outlines into a steep ramp between near and far.
-        // Lighting that ramp as if it were a surface would draw a black outline.
-        float drop = max(min(abs(r - d), abs(d - l)), min(abs(b - d), abs(d - t))) / 1.5;
-        relief = mix(relief, 0.6, smoothstep(0.02, 0.05, drop / d));
+        // Soft shadows where surfaces meet, from how much nearby shapes block the view.
+        float reach = 0.32;
+        float2 spread = min(u.focal * reach / d, float2(0.11, 0.11));
+        float turn = noise_at(floor(in.position.xy), 0.0) * 6.2832;
+        float blocked = 0.0;
+        for (int i = 0; i < 14; i++) {
+            float angle = turn + float(i) * 2.39996;
+            float radius = sqrt((float(i) + 0.6) / 14.0);
+            float2 q = clamp(s + float2(cos(angle), sin(angle)) * radius * spread, margin, 1.0 - margin);
+            float qd = depth_at(surface, q);
+            if (qd < 0.05) { continue; }
+            float3 v = point_at(q, qd, u) - p;
+            float away = length(v);
+            blocked += max(dot(n, v) / (away + 0.01) - 0.12, 0.0) * (1.0 - smoothstep(reach, reach * 2.2, away));
+        }
+        open = clamp(1.0 - 2.1 * blocked / 14.0, 0.16, 1.0);
+
+        // A fine highlight on the near side of every outline.
+        float2 px = u.pixel * (u.mode == 4 ? 2.2 : 1.3);
+        float farthest = max(max(depth_at(surface, s + float2(px.x, 0.0)), depth_at(surface, s - float2(px.x, 0.0))),
+                             max(depth_at(surface, s + float2(0.0, px.y)), depth_at(surface, s - float2(0.0, px.y))));
+        rim = smoothstep(0.04, 0.14, (farthest - d) / d);
+
+        seen = 1.0 - smoothstep(u.range * 0.82, u.range, d);
 
         // One line every 25 cm, about the same thickness at any slope.
+        float slope = length(float2(dx.z * u.pixel.x / ex.x, dy.z * u.pixel.y / ey.y));
         float f = fract(d * 4.0);
-        float width = clamp(drop * 4.0 * 0.6, 0.004, 0.3);
-        contour = 1.0 - smoothstep(width * 0.5, width, min(f, 1.0 - f));
+        float width = max(slope * 4.0 * 1.1, 0.0005);
+        contour = (1.0 - smoothstep(width * 0.6, width * 1.6, min(f, 1.0 - f)))
+                * (1.0 - smoothstep(0.15, 0.35, width)) * smoothstep(0.0006, 0.004, width);
     }
 
-    float nearness = clamp(1.0 - d / u.range, 0.0, 1.0);
-    float glow = mix(0.24, 1.25, pow(nearness, 0.8));
-    float noise = grain(floor(in.position.xy / 2.0), u.time) - 0.5;
+    float t = clamp(d / u.range, 0.0, 1.0);
+    float glow = mix(0.88, 0.60, t);
+    float shade = lit * open;
     float light = 1.0 - exp(-4.0 * luma.sample(bilinear, s).r);
+    float grain = noise_at(floor(in.position.xy) * 0.7, u.time) - 0.5;
     float3 color;
 
     if (u.mode == 3) {
-        color = distance_color(d / u.range) * (0.25 + 0.85 * relief) * seen;
-        color = mix(color, float3(1.0, 1.0, 1.0), edge * seen * 0.35);
-        color = mix(color, color * 0.5 + float3(light * 0.6), u.cameraMix);
+        float3 haze = float3(0.030, 0.040, 0.105);
+        color = distance_color(t) * (0.22 + 1.05 * shade);
+        color += rim * float3(1.0, 0.95, 0.9) * 0.22 * (1.0 - 0.6 * t);
+        color = mix(haze, color, seen);
+        color = mix(color, color * 0.55 + float3(light * 0.55), u.cameraMix);
+        color += grain * 0.012;
     } else if (u.mode == 4) {
-        float line = max(edge, contour * 0.55) * seen * (0.35 + 0.65 * glow);
-        color = float3(0.45, 0.95, 1.0) * (line + 0.05 * relief * seen);
-        color += float3(0.2, 0.42, 0.45) * light * u.cameraMix;
+        float3 ink = mix(float3(0.42, 1.0, 0.94), float3(0.42, 0.40, 1.0), smoothstep(0.1, 1.0, t));
+        color = float3(0.010, 0.016, 0.035);
+        color += ink * (0.20 * shade + contour * 0.62 + rim * 1.25) * glow * seen;
+        color += float3(0.2, 0.34, 0.45) * light * u.cameraMix;
     } else {
-        float v = (0.10 + 0.95 * relief) * glow * seen + edge * seen * 0.28;
-        v = mix(v, v * 0.6 + light * 0.65, u.cameraMix);
-        v += noise * (0.05 + 0.06 * v) + 0.02;
-        float3 tint = u.mode == 0 ? float3(0.30, 1.0, 0.36)
-                    : u.mode == 1 ? float3(0.80, 0.92, 1.0)
-                                  : float3(1.0, 0.10, 0.06);
-        // Red keeps your eyes adjusted to the dark, so it never bleaches to white.
-        color = u.mode == 2 ? tint * min(v, 1.0) : phosphor(max(v, 0.0), tint);
+        float v = shade * glow + rim * 0.26 * (1.0 - 0.5 * t);
+        v = mix(0.045, v, seen);
+        v = mix(v, v * 0.6 + light * 0.6, u.cameraMix);
+        v += grain * (0.018 + 0.030 * v);
+        if (u.mode == 0) {
+            color = ramp(v, float3(0.004, 0.022, 0.018), float3(0.020, 0.300, 0.135), float3(0.220, 0.800, 0.340), float3(0.880, 1.000, 0.800));
+        } else if (u.mode == 1) {
+            color = ramp(v, float3(0.012, 0.016, 0.030), float3(0.190, 0.235, 0.330), float3(0.590, 0.665, 0.755), float3(1.000, 0.985, 0.945));
+        } else {
+            // Pure red light, because green or blue would undo your night vision.
+            color = float3(0.03 + 0.97 * clamp(v, 0.0, 1.0), 0.05 * v, 0.02 * v);
+        }
     }
 
-    float2 fromCenter = in.uv - 0.5;
-    color *= 1.0 - 0.45 * dot(fromCenter, fromCenter);
+    float2 off = in.uv - 0.5;
+    color *= 1.0 - 0.55 * dot(off, off);
     return float4(clamp(color, 0.0, 1.0), 1.0);
 }
 """
